@@ -1,4 +1,4 @@
-# Ajan Ofisi • Video essay desk
+# Agent Office • Video essay desk
 
 Turn personal source notes into a timed recording sheet. This private candidate extends Agent Lab at 06fa05ebc12bc9280a71856534d433b9ab0101bc. The original four-worker simulator remains at / and is documented in [LAB.md](LAB.md). The new desk uses the same local application and SQLite database with a separate synchronous editing flow. No model, remote research, rendering or publishing is involved.
 
