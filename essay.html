@@ -1,0 +1,22 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Video essay desk</title>
+<style>
+body{max-width:1080px;margin:4vh auto;padding:0 4%;background:#f5f3ec;color:#163939;font:16px/1.55 system-ui}
+h1{font: bold 2.7rem Georgia;margin:16px 0}a{color:#11655b}
+input,textarea,select,button{font:inherit;padding:.65rem;border:1px solid #78948d;border-radius:7px}
+input,textarea{box-sizing:border-box;width:100%;margin:.5em 0}button{background:#11524b;color:white;cursor:pointer;margin:.3em 0}
+button:disabled{opacity:.45;cursor:default}section{background:white;padding:0 20px;border-radius:12px;overflow-wrap:anywhere}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,410px),1fr));gap:16px}
+output{display:block;white-space:pre-wrap;margin:16px 0;font-weight:bold;color:#853820}label{display:block;font-weight:bold}
+</style>
+<a href="/">← Agent Lab</a><h1>Video essay desk</h1>
+<p>One local draft · Saves replace the active version. Check every source yourself before approval.</p>
+<label>Essay question<input id="topic" maxlength="220"></label>
+<select id="kind" aria-label="Provenance"><option value="manual">My own notes</option><option value="synthetic">Synthetic example</option></select>
+<button id="sample">Load example into editor</button>
+<p>One beat per line · source | spoken note | your commentary | camera direction<br>
+Use journal:date, book:title and page, web:https://… or fixture:label for examples.</p>
+<textarea id="notes" aria-label="Beats" rows="7" maxlength="24000"></textarea>
+<button id="save">Save &amp; review</button> <button id="approve" disabled>Approve this cut</button> <a id="download" hidden>Download JSON</a>
+<output id="status" aria-live="polite"></output><main></main>
+<script src="/essay.js" defer></script></html>
