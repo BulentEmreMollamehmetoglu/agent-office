@@ -1,4 +1,6 @@
 """Local-only Agent Lab API and worker lifecycle."""
+import asyncio
+from office import Office, routes
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
@@ -17,12 +19,19 @@ class Review(BaseModel):
     reviewer:str=Field(min_length=1,max_length=80)
 
 def create_app(path,provider=None):
+    office = Office(path)
     lab=Lab(path,provider);workers=Workers(lab)
     @asynccontextmanager
     async def lifespan(app):
         workers.start()
+        office.recover()
+        loops = [asyncio.create_task(office.loop(i)) for i in range(4)]
         try:yield
-        finally:workers.stop()
+        finally:
+            for job in loops:
+                job.cancel()
+            await asyncio.gather(*loops, return_exceptions=True)
+            workers.stop()
     app=FastAPI(title="Agent Lab",version="0.1.0",lifespan=lifespan)
     app.add_middleware(TrustedHostMiddleware,allowed_hosts=["127.0.0.1","localhost","testserver"])
     @app.middleware("http")
@@ -34,7 +43,7 @@ def create_app(path,provider=None):
         return response
     @app.exception_handler(LabError)
     async def error(request,exc):return JSONResponse({"detail":str(exc)},status_code=409)
-    @app.get("/",response_class=HTMLResponse)
+    @app.get("/lab",response_class=HTMLResponse)
     def dashboard():return Path(__file__).with_name("dashboard.html").read_text(encoding="utf8")
     @app.get("/health")
     def health():return {"status":"ok","mode":"synthetic-local"}
@@ -60,6 +69,7 @@ def create_app(path,provider=None):
         return {"mode":"synthetic JSONL replay (not live session usage)","usage":replay_usage(path.read_text().splitlines())}
     from essays import mount
     mount(app,path)
+    routes(app, office)
     return app
 
 def main():
