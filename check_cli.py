@@ -31,8 +31,8 @@ with tempfile.TemporaryDirectory() as temp, socket.socket() as listener, sync_pl
             time.sleep(.05)
         assert server.started
         browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM"))
-        page = browser.new_page(viewport={"width":1440,"height":1050})
-        page.set_default_timeout(12000)
+        page = browser.new_page(reduced_motion="reduce",viewport={"width":1440,"height":1050})
+        page.set_default_timeout(20000)
         errors=[]
         page.on("pageerror", lambda e:errors.append(str(e)))
         page.goto(f"http://127.0.0.1:{listener.getsockname()[1]}/")

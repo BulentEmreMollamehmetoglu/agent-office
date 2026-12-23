@@ -1,24 +1,34 @@
 # Agent Office • Local task workspace
 
-Open the English-language office at **http://127.0.0.1:8767/**. The CEO dispatches a short text task to an analyst and a designer. Click a specialist desk or use the accessible target selector to route to just one. Click the reviewer to inspect the current result. The isometric office uses original inline SVG. Live counters and desk states come from SQLite through the local API.
+Open the English-language office at **http://127.0.0.1:8767/**. The CEO dispatches a short text task to an analyst and a designer. Click a specialist desk or use the accessible target selector to route to just one. Click the reviewer to inspect the current result. Sunroom uses original 3D geometry, articulated characters and a WebGL2 camera. Live counters and desk states come from SQLite through the local API.
 
 ## Run
 
 Use a Python 3.12 virtual environment, one app process per database, and a loopback address only.
 
     python -m pip install -r requirements.txt
+    npm ci --ignore-scripts --no-audit --no-fund
     python app.py
+
+The private review ZIP includes the required Three.js runtime modules, so you can skip npm when using that package. For a Git checkout, the npm step installs the pinned Three.js dependency locally. No runtime CDN or remote scene assets are used. Without those modules or WebGL2, the desk list still supports the entire task flow.
+
+### Explore the studio
+
+- Drag to orbit the room. Use the wheel or pinch gesture to zoom. Use the camera reset button to restore the original framing. Expand the scene for a closer view, then press Escape to return.
+- Select a person, desk or nameplate to route a task. The Reviewer opens the current output. All four desks have keyboard controls below the scene. Switch to **Desk list** to pause 3D. A reduced-motion preference starts in that view.
+- Sleeping, typing, error, inspection and approval poses follow the selected task and active jobs. An active job at another task takes priority at its desk. The displayed task number identifies it. A transfer appears when the browser observes an actual handoff. Very short jobs can finish between refreshes. Activity records are the source of truth.
+- The office uses local simulation by default. Motion illustrates task transitions and does not imply an AI model ran. Workflow cards, results and download approval are below the floor.
 
 The default is **Simulation**. Offline templates organize supplied lines as a plan, comparison checklist, extractive brief or custom outline. They cannot research a topic or perform external work. Type a request of up to 120 characters and optionally supply up to 12 lines (3,000 characters total). The UI uses the title when lines are omitted. Comparisons require at least two options. No automatic posting, shell execution, tools or private workspace access.
 
 ## One-minute walkthrough
 
-1. Click **Load example** and **Assign task**. The CEO validates the routing choice and category against a fixed set of assignments. Watch both specialists work independently. Each desk displays the active task ID, or the selected task's checkpoint when idle. Select a task card for its events and outputs.
-2. Try **Simulate a failure to test recovery** with a new simulation. The last assigned specialist fails once. **Retry** restarts only failed work. The other result survives. Restarting the app keeps queued jobs and marks interrupted work for explicit recovery.
+1. Click **Load example** to compare immediate retry with a retry queue after a supplier API timeout. This exact sample uses curated simulation text. It never contacts a supplier. Click **Assign task**. The CEO validates the routing choice and category against a fixed set of assignments. Watch both specialists work independently. Each desk displays the active task ID, or the selected task's checkpoint when idle. Select a task card for its events and outputs.
+2. Try **Simulate a failure to test recovery** with a new simulation. The last assigned specialist fails once. Reload the page before pressing **Retry**. For the team example, only the Designer runs twice. Check that the Analyst’s first result survives. Restarting the app keeps queued jobs and marks interrupted work for explicit recovery.
 3. The reviewer checks that every assigned output is present and assembles the packet. It does not check truth or quality. **Approve** unlocks a local JSON download. **Reject** closes the task without export. Decisions are final for the immutable task ID.
 4. Select **Analyst** or **Designer** for a direct assignment. Only the selected specialist receives work. The CEO still validates routing and the reviewer still gates approval.
 
-Four event-driven worker loops wake on dispatch, handoff, recovery or startup. There is no scheduled inference. A short display delay makes transitions visible. The browser reads task state every 800 ms. Each role has at most two attempts. SQLite stores up to 100 tasks in plaintext. Use --db another.db for another local workspace. This single-user prototype has no authentication, remote access, agent-specific folders, or long-term memory.
+Four event-driven worker loops wake on dispatch, handoff, recovery or startup. There is no scheduled inference. A short display delay makes transitions visible. The browser reads task state every 650 ms. Each role has at most two attempts. SQLite stores up to 100 tasks in plaintext. Use --db another.db for another local workspace. This single-user prototype has no authentication, remote access, agent-specific folders, or long-term memory.
 
 ## Optional Codex worker processes
 
@@ -68,11 +78,11 @@ The request counter records initiated HTTP attempts, including failures. No toke
     python check_office.py
     python check_desk.py --assist
 
-Local checks passed with 38 tests. The browser check uses a temporary database on port 18771 and writes three synthetic screenshots. It covers parallel desks, a failed role and recovery, page reload, approval and download, then direct mobile assignment, rejection and card selection. Set CHROMIUM to override the test browser. The legacy simulator is at /lab and the video workflow is at /essay.
+Run CHECK_WEBGL=1 python check_office.py for the optional Chromium software-WebGL checks on a trusted local build. The browser check uses a temporary database on port 18771 and writes three synthetic screenshots. It covers parallel desks, a failed role and recovery, page reload, approval and download, then direct mobile assignment, rejection and card selection. Set CHROMIUM to override the test browser. The legacy simulator is at /lab and the video workflow is at /essay.
 
 ## Design provenance
 
-Reference links include [video one](https://www.youtube.com/watch?v=QWFHDcvX7y8) and [video two](https://www.youtube.com/watch?v=7XhX8P0ebEU&t=1352s) as references. Design direction came from the task description and summaries of [The company](https://www.selma.codes/blog/a-sirketi), [Sleeping agents](https://www.selma.codes/blog/uyuyan-ajanlar) and the [reference README](https://github.com/selmakcby/ajan-ofisi). The videos were not independently viewed. This implementation uses its own drawings, prompts and workflow code. No source or assets were imported from the reference project.
+Reference links include [video one](https://www.youtube.com/watch?v=QWFHDcvX7y8) and [video two](https://www.youtube.com/watch?v=7XhX8P0ebEU&t=1352s) as references. Design direction came from the task description and summaries of [The company](https://www.selma.codes/blog/a-sirketi), [Sleeping agents](https://www.selma.codes/blog/uyuyan-ajanlar) and the [reference README](https://github.com/selmakcby/ajan-ofisi). The videos were not independently viewed. This implementation uses original procedural geometry, animation, prompts and workflow code. No source or assets were imported from the reference project.
 
 ## Video essay desk
 

@@ -44,6 +44,20 @@ def simulate(task, role):
     if role == 0:
         return task["title"] + "\n" + "\n".join(
             f"{ROLES[i]} → {BRIEFS[task['kind']][i-1]}" for i in task["plan"])
+    # Curated example. Keep matching strict so unrelated user input stays on the generic path.
+    if (task["kind"] == "compare" and task["title"] == "What should we do when the supplier API times out?"
+            and lines == ["Immediate retry", "Retry queue"]):
+        if role == 1:
+            return ("Immediate retry · Low delay for a brief outage, but it increases peak load. "
+                    "A timeout leaves the original outcome unknown. A second write may duplicate the order.\n\n"
+                    "Retry queue · Absorbs bursts and permits delayed retries. Adds queue latency, "
+                    "storage and a worker to monitor.")
+        return ("Recommendation · Use a durable retry queue for supplier writes. "
+                "Check the original order status first. Reuse its idempotency key. "
+                "If the supplier cannot deduplicate, reconcile before sending again.\n\n"
+                "Example policy · Back off with jitter, cap at three attempts and flag exhausted "
+                "orders for review. Track queue age and duplicate orders. "
+                "Reserve one immediate retry for safe reads within the caller’s deadline.")
     if role == 1:
         label = {"plan":"Input", "compare":"Option", "brief":"Note", "general":"Constraint"}[task["kind"]]
         return "\n".join(f"{label} {i}. {line}" for i, line in enumerate(lines, 1))
