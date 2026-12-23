@@ -39,7 +39,7 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as pw:
     page = browser.new_page()
     status = page.locator("#status")
     with server(db):
-        page.goto(URL)
+        page.goto(URL + "/lab")
         page.locator('a[href="/essay"]').click()
         page.locator("#sample").click()
         notes = page.locator("#notes")

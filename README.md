@@ -1,6 +1,49 @@
-# Agent Office • Video essay desk
+# Agent Office • Local task workspace
 
-Turn personal source notes into a timed recording sheet. This private candidate extends Agent Lab at 06fa05ebc12bc9280a71856534d433b9ab0101bc. The original four-worker simulator remains at / and is documented in [LAB.md](LAB.md). The new desk uses the same local application and SQLite database with a separate synchronous editing flow. No model, remote research, rendering or publishing is involved.
+Open the Turkish-language office at **http://127.0.0.1:8767/**. The CEO dispatches a short text task to an analyst and a designer. Click a specialist desk or use the accessible target selector to route to just one. Click the reviewer to inspect the current result. The isometric office uses original inline SVG. Live counters and desk states come from SQLite through the local API.
+
+## Run
+
+Use a Python 3.12 virtual environment, one app process per database, and a loopback address only.
+
+    python -m pip install -r requirements.txt
+    python app.py
+
+The default is **Simülasyon**. Offline templates organize supplied lines as a plan, comparison checklist or extractive brief. They cannot research a topic or perform external work. Type a request of up to 120 characters and optionally supply up to 12 lines (3,000 characters total). The UI uses the title when lines are omitted. Comparisons require at least two options. No automatic posting, shell execution, tools or private workspace access.
+
+## One-minute walkthrough
+
+1. Click **Örnek doldur** and **Görevi dağıt**. The CEO validates the routing choice and category against a fixed set of assignments. Watch both specialists work independently. Each desk displays the active task ID, or the selected task's checkpoint when idle. Select a task card for its events and outputs.
+2. Try **Kurtarma denemesi** with a new simulation. The last assigned specialist fails once. **Yeniden dene** restarts only failed work. The other result survives. Restarting the app keeps queued jobs and marks interrupted work for explicit recovery.
+3. The reviewer checks that every assigned output is present and assembles the packet. It does not check truth or quality. **Onayla** unlocks a local JSON download. **Reddet** closes the task without export. Decisions are final for the immutable task ID.
+4. Select **Analist** or **Tasarımcı** for a direct assignment. Only the selected specialist receives work. The CEO still validates routing and the reviewer still gates approval.
+
+Four event-driven worker loops wake on dispatch, handoff, recovery or startup. There is no scheduled inference. A short display delay makes transitions visible. The browser reads task state every 800 ms. Each role has at most two attempts. SQLite stores up to 100 tasks in plaintext. Use --db another.db for another local workspace. This single-user prototype has no authentication, remote access, agent-specific folders, long-term memory or Codex CLI execution.
+
+## Optional local specialist adapter
+
+Only use a trusted offline, non-billable chat completions server. A loopback listener can itself forward traffic. If unsure, leave the settings unset. The office shares the essay desk's ESSAY_LOCAL_MODEL and ESSAY_LOCAL_PORT configuration described below. Choose **Yerel model** explicitly for each task. Each assigned specialist receives the title, input lines, task ID and role via the local endpoint. The CEO and review rules stay deterministic. Responses must match the task and role IDs and contain at most 1,200 characters of text. The request deadline is 15 seconds, with a 16 KiB response limit and 400 requested tokens. Provider errors stop the affected branch. No automatic fallback hides failures.
+
+The request counter records initiated HTTP attempts, including failures. No token totals, billing figures or verified model identities are inferred. The tests used a synthetic loopback provider only.
+
+## Verify
+
+    python -m unittest discover -s tests -v
+    python demo.py
+    python -m pip install playwright
+    python -m playwright install chromium --only-shell
+    python check_office.py
+    python check_desk.py --assist
+
+Local checks passed with 31 tests. The browser check uses a temporary database on port 18771 and writes three synthetic screenshots. It covers parallel desks, a failed role and recovery, page reload, approval and download, then direct mobile assignment, rejection and card selection. Set CHROMIUM to override the test browser. The legacy simulator is at /lab and the video workflow is at /essay.
+
+## Design provenance
+
+The user supplied [video one](https://www.youtube.com/watch?v=QWFHDcvX7y8) and [video two](https://www.youtube.com/watch?v=7XhX8P0ebEU&t=1352s) as references. Design direction came from the task description and summaries of [A Şirketi](https://www.selma.codes/blog/a-sirketi), [Sleeping agents](https://www.selma.codes/blog/uyuyan-ajanlar) and the [reference README](https://github.com/selmakcby/ajan-ofisi). The videos were not independently viewed. This implementation uses its own drawings, prompts and workflow code. No source or assets were imported from the reference project.
+
+## Video essay desk
+
+Turn personal source notes into a timed recording sheet. This private candidate extends Agent Lab at 06fa05ebc12bc9280a71856534d433b9ab0101bc. The original four-worker simulator remains at /lab and is documented in [LAB.md](LAB.md). The new desk uses the same local application and SQLite database with a separate synchronous editing flow. No model, remote research, rendering or publishing is involved.
 
 ## Start locally
 
