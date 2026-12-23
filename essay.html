@@ -18,5 +18,15 @@ output{display:block;white-space:pre-wrap;margin:16px 0;font-weight:bold;color:#
 Use journal:date, book:title and page, web:https://… or fixture:label for examples.</p>
 <textarea id="notes" aria-label="Beats" rows="7" maxlength="24000"></textarea>
 <button id="save">Save &amp; review</button> <button id="approve" disabled>Approve this cut</button> <a id="download" hidden>Download JSON</a>
-<output id="status" aria-live="polite"></output><main></main>
+<output id="status" aria-live="polite"></output><section style="padding:16px;margin-bottom:16px">
+<strong>Optional local editor</strong>
+<div id="mode" role="status">Manual mode · Save a passing draft to check availability.</div>
+<div id="options" hidden>
+<p>Send only the topic, revision, beat ID, spoken note and commentary to your local model. Check that it runs offline first. Each request replaces the last preview.</p>
+<select id="beat" aria-label="Select beat"></select>
+<button id="suggest">Send selected beat locally</button>
+</div>
+<div id="proposal" hidden><p id="preview"></p>
+<button id="apply">Use preview as new revision</button></div>
+</section><main></main>
 <script src="/essay.js" defer></script></html>
