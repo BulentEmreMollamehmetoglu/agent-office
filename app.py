@@ -71,6 +71,8 @@ def create_app(path,provider=None,*, runner=None):
     from essays import mount
     mount(app,path)
     routes(app, office)
+    from studio_routes import mount_studio
+    mount_studio(app)
     return app
 
 def main():
