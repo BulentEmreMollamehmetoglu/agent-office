@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Video essay desk</title>
+<title>Agent Office · Video essay desk</title>
 <style>
 body{max-width:1080px;margin:4vh auto;padding:0 4%;background:#f5f3ec;color:#163939;font:16px/1.55 system-ui}
 h1{font: bold 2.7rem Georgia;margin:16px 0}a{color:#11655b}
@@ -9,7 +9,7 @@ button:disabled{opacity:.45;cursor:default}section{background:white;padding:0 20
 main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,410px),1fr));gap:16px}
 output{display:block;white-space:pre-wrap;margin:16px 0;font-weight:bold;color:#853820}label{display:block;font-weight:bold}
 </style>
-<a href="/">← Agent Lab</a><h1>Video essay desk</h1>
+<a href="/">← Agent Lab</a><h1>Agent Office · Video essay desk</h1>
 <p>One local draft · Saves replace the active version. Check every source yourself before approval.</p>
 <label>Essay question<input id="topic" maxlength="220"></label>
 <select id="kind" aria-label="Provenance"><option value="manual">My own notes</option><option value="synthetic">Synthetic example</option></select>
@@ -18,5 +18,15 @@ output{display:block;white-space:pre-wrap;margin:16px 0;font-weight:bold;color:#
 Use journal:date, book:title and page, web:https://… or fixture:label for examples.</p>
 <textarea id="notes" aria-label="Beats" rows="7" maxlength="24000"></textarea>
 <button id="save">Save &amp; review</button> <button id="approve" disabled>Approve this cut</button> <a id="download" hidden>Download JSON</a>
-<output id="status" aria-live="polite"></output><main></main>
+<output id="status" aria-live="polite"></output><section style="padding:16px;margin-bottom:16px">
+<strong>Optional local editor</strong>
+<div id="mode" role="status">Manual mode · Save a passing draft to check availability.</div>
+<div id="options" hidden>
+<p>Send only the topic, revision, beat ID, spoken note and commentary to your local model. Check that it runs offline first. Each request replaces the last preview.</p>
+<select id="beat" aria-label="Select beat"></select>
+<button id="suggest">Send selected beat locally</button>
+</div>
+<div id="proposal" hidden><p id="preview"></p>
+<button id="apply">Use preview as new revision</button></div>
+</section><main></main>
 <script src="/essay.js" defer></script></html>

@@ -1,5 +1,7 @@
 """Optional end-to-end smoke test with local Chromium and a disposable database."""
 import json
+import importlib.util
+from pathlib import Path
 import os
 import subprocess
 import sys
@@ -52,7 +54,7 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as pw:
         notes.fill(valid)
         page.locator("#save").click()
         expect(status).to_contain_text("pending")
-        expect(page.locator("section")).to_have_count(4)
+        expect(page.locator("main section")).to_have_count(4)
         page.locator("#approve").click()
         with page.expect_download() as event:
             page.locator("#download").click()
@@ -62,4 +64,31 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as pw:
         if "--example" in sys.argv:
             event.value.save_as("docs/example-cut.json")
         print("PASS", cut["revision"], cut["kind"], cut["seconds"])
+    if "--assist" in sys.argv:
+        spec = importlib.util.spec_from_file_location("fixtures_http", Path(__file__).parent / "tests/test_editorial.py")
+        fixtures = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(fixtures)
+        with fixtures.fake() as (modes, calls), server(db):
+            modes.append("down")
+            page.reload()
+            expect(status).to_contain_text("approved")
+            page.locator("#save").click()
+            expect(status).to_contain_text("pending")
+            page.locator("#beat").select_option("2")
+            page.locator("#suggest").click()
+            expect(page.locator("#mode")).to_contain_text("Manual editing remains available")
+            page.locator("#suggest").click()
+            expect(page.locator("#preview")).to_contain_text("S2")
+            page.reload()
+            expect(page.locator("#apply")).to_be_visible()
+            page.locator("#apply").click()
+            expect(status).to_contain_text("Revision 4 · pending")
+            expect(page.locator("#download")).to_be_hidden()
+            page.locator("#approve").click()
+            with page.expect_download() as event:
+                page.locator("#download").click()
+            updated = json.loads(event.value.path().read_text())
+            assert updated["assistance"]["source"] == "S2" and len(calls) == 2
+            assert updated["script"][1]["narration"].endswith("Perhaps the pause was enough.")
+            print("PASS fake localhost failure, retry, preview reload, apply, approval and export")
     browser.close()

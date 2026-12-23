@@ -1,6 +1,8 @@
 """Single local editing desk. Each explicit save runs one bounded editorial pass."""
 import json
 import sqlite3
+import httpx
+import editorial
 from pathlib import Path
 from typing import Literal
 
@@ -62,6 +64,8 @@ def mount(app, path):
     with connect() as db:
         db.execute("CREATE TABLE IF NOT EXISTS essays (rev INTEGER PRIMARY KEY, body TEXT, approved INTEGER DEFAULT 0)")
 
+        db.execute("CREATE TABLE IF NOT EXISTS suggestions (rev INTEGER PRIMARY KEY, attempts INTEGER, beat INTEGER, voice TEXT)")
+
     def latest(db):
         row = db.execute("SELECT rev,body,approved FROM essays ORDER BY rev DESC LIMIT 1").fetchone()
         if not row:
@@ -82,6 +86,82 @@ def mount(app, path):
     @app.get("/api/essay")
     def current():
         with connect() as db:
+            return latest(db)
+
+    def state(db, revision):
+        attempts, beat, voice = db.execute(
+            "SELECT attempts,beat,voice FROM suggestions WHERE rev=?", (revision,)
+        ).fetchone() or (0, None, None)
+        return dict(enabled=bool(editorial.configuration()), attempt=attempts, remaining=editorial.ATTEMPTS-attempts,
+                    beat=beat, preview=voice)
+
+    def pending(db, revision):
+        item = latest(db)
+        if item["revision"] != revision or item["status"] != "pending":
+            raise HTTPException(409, "Reload and select a current, passing, unapproved cut.")
+        return item
+
+    @app.get("/api/essay/{revision}/assist")
+    def info(revision: int):
+        with connect() as db:
+            return state(db, revision)
+
+    @app.post("/api/essay/{revision}/assist/{beat}")
+    async def assist(revision: int, beat: int):
+        config = editorial.configuration()
+        if not config:
+            raise HTTPException(503, "Local assistance is off.")
+        with connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            item = pending(db, revision)
+            if not 1 <= beat <= len(item["sources"]):
+                raise HTTPException(422, "Unknown beat.")
+            remaining = state(db, revision)["remaining"]
+            if remaining <= 0:
+                raise HTTPException(429, "Attempt limit reached.")
+            attempt = editorial.ATTEMPTS - remaining + 1
+            db.execute("INSERT OR REPLACE INTO suggestions VALUES (?,?,?,NULL)", (revision, attempt, beat))
+        source = item["sources"][beat-1]
+        line = [s for s in item["notes"].splitlines() if s.strip()][beat-1]
+        data = dict(revision=revision, topic=item["topic"], source=source["id"],
+                    note=source["note"], commentary=line.split("|")[2].strip())
+        try:
+            voice = await editorial.suggest(config, data)
+        except (httpx.HTTPError, TimeoutError):
+            raise HTTPException(503, "Local provider unavailable or timed out.")
+        except (ValueError, TypeError, KeyError, IndexError, RecursionError):
+            raise HTTPException(422, "Rejected invalid, stale or unsupported model output.")
+        with connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            pending(db, revision)
+            if not db.execute("UPDATE suggestions SET voice=? WHERE rev=? AND attempts=?",
+                              (voice, revision, attempt)).rowcount:
+                raise HTTPException(409, "A newer request superseded this suggestion.")
+            return state(db, revision)
+
+    @app.post("/api/essay/{revision}/apply/{attempt}")
+    def apply_preview(revision: int, attempt: int):
+        with connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            item = pending(db, revision)
+            row = db.execute("SELECT beat,voice FROM suggestions WHERE rev=? AND attempts=?",
+                             (revision, attempt)).fetchone()
+            if not row or not row[1]:
+                raise HTTPException(409, "Preview unavailable. Reload first.")
+            beat, voice = row
+            lines = [s for s in item["notes"].splitlines() if s.strip()]
+            parts = lines[beat-1].split("|")
+            parts[2] = " " + voice + " "
+            lines[beat-1] = "|".join(parts)
+            notes = "\n".join(lines)
+            if len(notes) > 24000:
+                raise HTTPException(422, "Suggestion exceeds the cut size limit.")
+            draft = Draft(revision=revision, topic=item["topic"], kind=item["kind"], notes=notes)
+            body = dict(draft.model_dump(exclude={"revision"}), **assemble(draft),
+                        assistance=dict(parent=revision, source=f"S{beat}", mode="local-suggestion"))
+            if body["errors"]:
+                raise HTTPException(422, "Review failed.")
+            db.execute("INSERT INTO essays(body) VALUES (?)", (json.dumps(body),))
             return latest(db)
 
     @app.post("/api/essay")
