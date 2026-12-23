@@ -18,8 +18,8 @@ class Review(BaseModel):
     decision:Literal["approve","reject"]
     reviewer:str=Field(min_length=1,max_length=80)
 
-def create_app(path,provider=None):
-    office = Office(path)
+def create_app(path,provider=None,*, runner=None):
+    office = Office(path, runner=runner)
     lab=Lab(path,provider);workers=Workers(lab)
     @asynccontextmanager
     async def lifespan(app):
@@ -32,7 +32,7 @@ def create_app(path,provider=None):
                 job.cancel()
             await asyncio.gather(*loops, return_exceptions=True)
             workers.stop()
-    app=FastAPI(title="Agent Lab",version="0.1.0",lifespan=lifespan)
+    app=FastAPI(title="Agent Office",version="0.1.0",lifespan=lifespan)
     app.add_middleware(TrustedHostMiddleware,allowed_hosts=["127.0.0.1","localhost","testserver"])
     @app.middleware("http")
     async def local_boundary(request:Request,call_next):
@@ -40,6 +40,7 @@ def create_app(path,provider=None):
         if request.method=="POST" and origin and origin not in (f"http://{host}",f"https://{host}"):
             return JSONResponse({"detail":"Cross-origin changes are blocked."},status_code=403)
         response=await call_next(request);response.headers["Cache-Control"]="no-store";response.headers["X-Content-Type-Options"]="nosniff"
+        response.headers["X-Frame-Options"]="DENY"
         return response
     @app.exception_handler(LabError)
     async def error(request,exc):return JSONResponse({"detail":str(exc)},status_code=409)

@@ -1,5 +1,5 @@
-<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Agent Office · Çalışma alanı</title>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agent Office · Workspace</title>
 <style>
 *{box-sizing:border-box}body{background:#f6f6f1;color:#192f32;margin:0;font:15px/1.45 system-ui,sans-serif}
 header,nav,.row,.tools,.stats{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
@@ -43,38 +43,49 @@ details{padding:10px 0;border-top:1px solid #e2e7df}summary{cursor:pointer;font-
 #floor{background:#d7ded5;border-color:#d7ded5;gap:4px;border-width:4px}.assignment{bottom:5px}
 @media(max-width:1000px){.room{height:211px}.scene{height:162px;bottom:21px}}
 @media(max-width:760px){.room{height:166px}.scene{height:110px;bottom:25px}.room .row{gap:2px}.room h3,.room .pill{font-size:10px}.room .assignment{font-size:10px}.stats{font-size:12px}.stats b{font-size:14px}}
+#codexLabel{background:#f1f6ef;border:1px solid #c8ddca;border-radius:9px;padding:10px;margin-top:10px}
+#info,.usage{overflow-wrap:anywhere}.usage{display:block;margin:6px 0}
+.cancelled .pill{background:#ecece5;color:#485755}
+#actionError{color:#9f2c1d}#actions{gap:8px}
+@media(max-width:760px){.stats{gap:8px 12px}.stats span{white-space:nowrap}}
 </style>
-<header><div class="logo"><span class="mark">✳</span>Agent Office</div><nav><a href="/essay">Video editörü ↗</a><a href="/lab">Agent Lab ↗</a></nav></header>
+<header><div class="logo"><span class="mark">✳</span>Agent Office</div><nav><a href="/essay">Video editor ↗</a><a href="/lab">Agent Lab ↗</a></nav></header>
 <main>
-<div class="row intro"><div><h1>Çalışma ofisi</h1><p class="sub">CEO’ya yaz veya doğrudan bir uzman masası seç.</p></div><span class="pill" id="connection">Yerel bağlantı kuruluyor</span></div>
+<div class="row intro"><div><h1>Workspace</h1><p class="sub">Ask the CEO to delegate or select a specialist’s desk.</p></div><span class="pill" id="connection" role="status">Connecting to the office…</span></div>
 <div class="grid">
 <aside>
 <form class="box" id="form">
-<div class="row"><h2>Görev ver</h2><button type="button" class="link" id="sample">Örnek doldur</button></div>
-<label>Ne yapılacak?<input required maxlength="120" id="title" placeholder="Örn. Atölyeyi planla"></label>
-<label>Kime?<select id="target"><option value="ceo">CEO · ekibe dağıt</option><option value="analyst">Analist · doğrudan</option><option value="designer">Tasarımcı · doğrudan</option></select></label><label>İş türü<select id="kind"><option value="plan">İş planı</option><option value="compare">Seçenek karşılaştırma</option><option value="brief">Not özeti</option></select></label>
-<label>Girdiler · İsteğe bağlı, satır satır<textarea rows="3" id="notes" maxlength="3000" placeholder="Salon seç&#10;Programı hazırla&#10;Katılımı doğrula"></textarea></label>
-<label>Çalışma biçimi<select id="mode"><option value="simulation">Simülasyon · model yok</option><option value="local" disabled>Yerel model · kapalı</option></select></label>
-<p id="info" class="sub"></p>
-<label id="drillLabel" style="margin-top:10px"><input type="checkbox" id="drill"> Kurtarma denemesi · bir hata üret</label>
-<button class="primary" id="start">Görevi dağıt →</button><p id="error" role="alert"></p>
+<div class="row"><h2>New task</h2><button type="button" class="link" id="sample">Load example</button></div>
+<label>What needs doing?<input required maxlength="120" id="title" placeholder="Plan a design workshop"></label>
+<label>Assign to<select id="target"><option value="ceo">CEO · both specialists</option><option value="analyst">Analyst only</option><option value="designer">Designer only</option></select></label>
+<label>Task type<select id="kind"><option value="plan">Work plan</option><option value="compare">Compare options</option><option value="brief">Summarize notes</option><option value="general">Custom brief</option></select></label>
+<label>Notes · one item per line<textarea rows="3" id="notes" maxlength="3000" placeholder="Choose a venue&#10;Prepare the agenda&#10;Confirm attendance"></textarea></label>
+<label>Run with<select id="mode" aria-describedby="info">
+<option value="simulation">Simulation · no model</option>
+<option value="local" disabled>Local model · off</option>
+<option value="codex" disabled>Codex CLI · off</option>
+</select></label>
+<p id="info" class="sub" aria-live="polite"></p>
+<label id="drillLabel" style="margin-top:10px"><input type="checkbox" id="drill"> Simulate a failure to test recovery</label>
+<label id="codexLabel" hidden><input type="checkbox" autocomplete="off" disabled id="codexConsent"> <span id="consentText"></span></label>
+<button class="primary" id="start">Assign task →</button><p id="error" role="alert"></p>
 </form>
-<section class="history"><div class="row"><h2>Görevler</h2><span id="count" class="pill"></span></div><div id="cards"></div></section>
+<section class="history"><div class="row"><h2>Tasks</h2><span id="count" class="pill"></span></div><div id="cards"></div></section>
 </aside>
 <div>
-<div class="row"><h2>Ofis katı</h2><div class="stats" id="stats"></div></div>
+<div class="row"><h2>Office floor</h2><div class="stats" id="stats"></div></div>
 <div id="floor"></div>
 <div class="split">
 <section id="results" class="box"></section>
-<section class="box"><h2>Hareketler</h2><div id="events"></div></section>
+<section class="box"><h2>Activity</h2><div id="events"></div></section>
 </div>
 </div>
 </div>
 </main>
 <script>
 const $=id=>document.getElementById(id)
-const roles=['CEO','Analist','Tasarımcı','Denetçi','Sen']
-const labels={queued:'Sırada',busy:'Çalışıyor',skipped:'Uyuyor',idle:'Uyuyor',done:'Tamam',failed:'Hata',review:'Onay bekliyor',approved:'Onaylandı',rejected:'Reddedildi'}
+const roles=['CEO','Analyst','Designer','Reviewer','You']
+const labels={queued:'Queued',busy:'Working',skipped:'Sleeping',idle:'Sleeping',done:'Done',failed:'Failed',review:'Awaiting approval',approved:'Approved',rejected:'Rejected',cancelled:'Cancelled'}
 const colors=['#a3cfbf','#b6ceed','#dec2e6','#e9c180']
 const shirts=['#216956','#356396','#994477','#af522a']
 function scene(i){
@@ -128,7 +139,7 @@ $('target').onchange=highlight
 rooms.forEach((r,i)=>{
  r.onclick=()=>{
   if(i===3){$('results').scrollIntoView({block:'center'});return}
-  $('target').selectedIndex=i;highlight();$('title').focus()
+  $('target').selectedIndex=i;highlight();resetConsent();$('title').focus()
  }
  r.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();r.click()}}
 })
@@ -136,53 +147,133 @@ highlight()
 function node(parent,tag,text,cls=''){
  const e=document.createElement(tag);e.textContent=text;e.className=cls;parent.append(e);return e
 }
-let selected=0, snapshot='',tasks=[],seq=0
+const testLabel='Test CLI · no inference'
+const source=t=>t.mode==='codex'?(t.codex_fixture?testLabel:'Codex CLI'):t.mode==='local'?'Local model':'Simulation'
+let selected=0,snapshot='',tasks=[],seq=0,sending=false
+let cli={enabled:false,fixture:false,model:null}
+function showUsage(d,j,fixture){
+ if(!j.usage)return
+ const fields=[
+  ['input_tokens','input'],['output_tokens','output'],['cached_input_tokens','cached input'],
+  ['reasoning_output_tokens','reasoning output'],['cache_write_input_tokens','cache write']
+ ]
+ const numbers=fields.filter(([k])=>Number.isSafeInteger(j.usage[k])&&j.usage[k]>=0)
+ if(numbers.length){
+  const values=numbers.map(([k,name])=>j.usage[k].toLocaleString('en-US')+' '+name)
+  node(d,'small',(fixture?'Test data · ':'Reported tokens · ')+values.join(' · '),'usage')
+ }
+}
 function render(){
  const t=tasks.find(x=>x.id===selected)||tasks[0]
  selected=t?.id||0
  $('count').textContent=tasks.length
  $('cards').replaceChildren()
- if(!t)node($('cards'),'small','İlk görevini oluştur.')
+ if(!t)node($('cards'),'small','No tasks yet. Load an example to get started.')
  for(const x of tasks){
   const card=node($('cards'),'button','',x===t?'card active':'card')
-  node(card,'small','#'+x.id+' · '+labels[x.status]+' · '+(x.mode==='local'?'Yerel model':'Simülasyon'))
+  node(card,'small','#'+x.id+' · '+labels[x.status]+' · '+source(x))
   node(card,'strong',x.title);card.onclick=()=>{selected=x.id;render()}
  }
  const all=tasks.flatMap(x=>x.jobs)
  $('stats').replaceChildren()
- for(const [n,k] of [[all.filter(j=>j.state==='busy').length,'aktif masa'],[all.filter(j=>j.state==='done').length,'biten iş'],[tasks.filter(x=>x.status==='review').length,'onay'],[tasks.reduce((sum,x)=>sum+x.requests,0),'model isteği']]){
+ const counts=[
+  [all.filter(j=>j.state==='busy').length,'working'],
+  [all.filter(j=>j.state==='done').length,'done'],
+  [tasks.filter(x=>x.status==='review').length,'awaiting approval'],
+  [tasks.reduce((sum,x)=>sum+(x.requests||0),0),'local HTTP requests'],
+  [tasks.reduce((sum,x)=>sum+(x.codex_fixture?0:x.cli_runs||0),0),'CLI runs']
+ ]
+ const tests=tasks.reduce((sum,x)=>sum+(x.codex_fixture?x.cli_runs||0:0),0)
+ if(tests)counts.push([tests,'test CLI runs'])
+ for(const [n,k] of counts){
   const s=node($('stats'),'span','');node(s,'b',n);s.append(' '+k)
  }
- document.querySelectorAll('.room').forEach((el,i)=>{
+ rooms.forEach((el,i)=>{
   const active=tasks.find(x=>x.jobs[i].state==='busy')
   const x=active||t,j=x?.jobs[i],state=j?.state||'idle'
   el.className='room '+state+(i===$('target').selectedIndex?' chosen':'')
   el.querySelector('.pill').textContent=labels[state]
-  el.querySelector('.assignment').textContent=x?'#'+x.id+' · '+(j.attempts?j.attempts+'. deneme':state==='queued'?'Görev atandı':'Bekliyor'):'Görev bekliyor'
+  el.querySelector('.assignment').textContent=x?'#'+x.id+' · '+(j.attempts?'Attempt '+j.attempts:state==='skipped'?'Unassigned':state==='queued'?'Assigned':labels[state]):'Available'
  })
  const p=$('results'),events=$('events');p.replaceChildren();events.replaceChildren()
- if(!t){node(p,'h2','Görev çıktıları');node(p,'p','İki uzmanın çalışması burada birleşecek.','sub');return}
- node(p,'small','#'+t.id+' · '+labels[t.status]+' · '+(t.mode==='local'?'Yerel model':'Simülasyon'))
- node(p,'h2',t.title)
- const actions=node(p,'div','','tools');actions.id='actions'
- function action(label,kind){const b=node(actions,'button',label,kind==='rejected'?'':'primary');b.onclick=()=>post('/'+t.id+'/'+kind)}
- if(t.status==='review'){action('Onayla','approved');action('Reddet','rejected')}
- if(t.status==='approved'){const link=node(actions,'a','JSON indir ↓','download');link.href='/api/office/'+t.id+'/download'}
- if(t.status==='failed'){
-  node(p,'p',t.mode==='local'?'Model yanıtı alınamadı veya reddedildi.':'İş kesildi. Tamamlanan çıktılar korundu.','warning')
-  if(t.jobs.some(j=>j.state==='failed'&&j.attempts<2))action('Yeniden dene','retry')
-  else node(p,'small','Deneme sınırı doldu. Görev ver aç.')
+ if(!t){
+  node(p,'h2','Task outputs')
+  node(p,'p','Specialist work and the combined review will appear here.','sub')
+  node(events,'p','Select a task to see its timeline.','sub')
+  return
  }
+ node(p,'small','#'+t.id+' · '+labels[t.status]+' · '+source(t))
+ node(p,'h2',t.title)
+ if(t.mode==='codex'){
+  const fields=[t.codex_fixture?'Test CLI runs':'CLI runs',String(t.cli_runs||0)]
+  if(t.requested_model)fields.push('Requested model',t.requested_model)
+  node(p,'small',fields.join(' · '),'usage')
+ }
+ const actions=node(p,'div','','tools');actions.id='actions'
+ const error=node(p,'p','');error.id='actionError';error.setAttribute('role','alert')
+ function action(label,kind){
+  const b=node(actions,'button',label,['approved','retry'].includes(kind)?'primary':'')
+  b.id=kind
+  b.onclick=()=>{
+   const consent=kind==='retry'&&t.mode==='codex'?(t.codex_fixture?'fixture':'codex'):null
+   if(consent){
+    const prompt=t.codex_fixture?'Retry failed test processes? No model will run.':
+      'Retry failed Codex work? This can send the task and notes to OpenAI again, consume usage and incur charges.'
+    if(!confirm(prompt))return
+   }
+   post('/'+t.id+'/'+kind,undefined,consent)
+  }
+ }
+ if(t.status==='review'){action('Approve','approved');action('Reject','rejected')}
+ if(t.status==='approved'){const link=node(actions,'a','Download JSON ↓','download');link.href='/api/office/'+t.id+'/download'}
+ if(t.status==='failed'){
+  node(p,'p','A step failed. Completed outputs are preserved.','warning')
+  if(t.jobs.some(j=>j.state==='failed'&&j.attempts<2))action('Retry','retry')
+  else node(p,'small','Attempt limit reached. Start a new task to try again.')
+ }
+ if(['queued','busy','failed'].includes(t.status))action('Cancel','cancel')
+ if(t.status==='cancelled')node(p,'p','Cancelled. Completed outputs are preserved.','sub')
  for(const i of [3,0,1,2]){
   if(t.jobs[i].state==='skipped')continue
   const j=t.jobs[i],d=node(p,'details','')
-  node(d,'summary',j.role+' · '+labels[j.state]);node(d,'pre',j.output||'Çıktı bekleniyor.')
-  d.open=!!j.output&&(i===3||!t.jobs[3].output)
+  node(d,'summary',roles[i]+' · '+labels[j.state])
+  if(j.error)node(d,'p',j.error,'warning')
+  if(j.output)node(d,'pre',j.output)
+  else if(!j.error)node(d,'small',j.state==='cancelled'||j.state==='failed'?'No output.':'Waiting for output.')
+  showUsage(d,j,t.codex_fixture)
+  d.open=!!j.error||!!j.output&&(i===3||!t.jobs[3].output)
  }
  for(const e of [...t.events].reverse()){
   const div=node(events,'div','','event')
-  node(div,'small',new Date(e.at*1000).toLocaleTimeString('tr-TR')+' · '+roles[e.role])
+  node(div,'small',new Date(e.at*1000).toLocaleTimeString('en-US')+' · '+roles[e.role])
   node(div,'div',e.action)
+ }
+}
+function updateStart(){
+ $('start').disabled=sending||($('mode').value==='codex'&&(!cli.enabled||!$('codexConsent').checked))
+}
+$('codexConsent').onchange=updateStart
+function resetConsent(){
+ $('codexConsent').checked=false
+ updateStart()
+}
+function explainMode(){
+ const useCli=$('mode').value==='codex'
+ const local=$('mode').value==='local'
+ $('drillLabel').hidden=local||useCli
+ $('drill').checked=false
+ $('codexLabel').hidden=!useCli
+ $('codexConsent').disabled=!useCli
+ $('codexConsent').required=useCli
+ resetConsent()
+ if(useCli){
+  $('consentText').textContent=cli.fixture?'Run this task with the test CLI.':'Allow Codex to process this task using my account.'
+  $('info').textContent=cli.fixture?testLabel+'. Uses a synthetic subprocess.':
+    'Codex sends the task and notes to OpenAI for each assigned specialist. Usage limits and charges may apply. Exclude sensitive data.'+
+    (cli.model?' Requested model · '+cli.model:'')
+ }else{
+  $('info').textContent=local?'Each assigned specialist sends your task and notes to the configured local server. Use a trusted offline server.':
+    'Uses templates. No model calls or external actions.'
  }
 }
 async function refresh(){
@@ -190,33 +281,63 @@ async function refresh(){
  try{
   const r=await fetch('/api/office');if(!r.ok)throw Error()
   const data=await r.json();if(ticket!==seq)return
-  $('connection').textContent='● Bağlı · Yerel çalışma alanı'
-  const opt=$('mode').options[1];opt.disabled=!data.local;opt.textContent=data.local?'Yerel model · isteğe bağlı':'Yerel model · kapalı'
+  $('connection').textContent='● Connected · Local workspace'
+  const local=$('mode').options[1]
+  local.disabled=!data.local;local.textContent=data.local?'Local model':'Local model · off'
+  const nextCli=data.codex||{enabled:false,fixture:false,model:null}
+  if(JSON.stringify(nextCli)!==JSON.stringify(cli)){
+   cli=nextCli
+   const opt=$('mode').options[2]
+   opt.disabled=!cli.enabled
+   opt.textContent=!cli.enabled?'Codex CLI · off':cli.fixture?testLabel:'Codex CLI · remote'
+   if($('mode').value==='codex')explainMode()
+  }
   const next=JSON.stringify(data.tasks)
   if(next!==snapshot){snapshot=next;tasks=data.tasks;render()}
- }catch{$('connection').textContent='Bağlantı kesildi · tekrar deneniyor'}
+ }catch{$('connection').textContent='Disconnected · Retrying'}
 }
-async function post(path,body){
+async function post(path,body,consent=null){
+ if(sending)return
+ sending=true
  $('error').textContent='';$('start').disabled=true
+ const headers={'Content-Type':'application/json','X-Office-Client':'desk'}
+ if(consent)headers['X-Office-Consent']=consent
  try{
-  const r=await fetch('/api/office'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+  const r=await fetch('/api/office'+path,{method:'POST',headers,body:JSON.stringify(body)})
   const result=await r.json()
-  if(!r.ok)throw Error(typeof result.detail==='string'?result.detail:'Alanları kontrol et.')
+  if(!r.ok)throw Error(typeof result.detail==='string'?result.detail:'Check the task fields and try again.')
   selected=result.id;snapshot='';await refresh()
- }catch(e){$('error').textContent=e.message}
- finally{$('start').disabled=false}
+  if(!path&&window.matchMedia('(max-width:760px)').matches)$('floor').scrollIntoView({block:'center'})
+ }catch(e){
+  const error=path&&$('actionError')||$('error')
+  error.textContent=e.message
+ }finally{
+  sending=false
+  updateStart()
+ }
 }
-$('mode').onchange=()=>{
- const local=$('mode').value==='local'
- $('drillLabel').hidden=local;$('drill').checked=false
- $('info').textContent=local?'Başlık ve girdiler iki uzman için yerel sunucuya gönderilir. Yalnızca çevrimdışı bir sunucu kullan.':'Kurallı örnek çıktılar. Yapay zekâ çağrısı ve dış işlem yok.'
-}
-$('mode').onchange()
+$('mode').onchange=explainMode
+for(const key of ['title','notes','kind','target'])$(key).addEventListener('input',resetConsent)
+explainMode()
 $('sample').onclick=()=>{
- if(($('title').value||$('notes').value)&&!confirm('Formdaki girdiler değiştirilsin mi?'))return
- $('target').value='ceo';highlight();$('kind').value='plan';$('title').value='Tasarım atölyesini planla'
- $('notes').value='Konuyu belirle\nMalzemeleri hazırla\nProva yap';$('mode').value='simulation';$('mode').onchange()
+ if(($('title').value||$('notes').value)&&!confirm('Replace the current form with a sample task?'))return
+ $('target').value='ceo';highlight();$('kind').value='plan';$('title').value='Plan a design workshop'
+ $('notes').value='Choose a topic\nPrepare materials\nRehearse the session';$('mode').value='simulation';explainMode()
 }
-$('form').onsubmit=e=>{e.preventDefault();post('',{target:$('target').value,title:$('title').value,notes:$('notes').value.trim()||$('title').value,kind:$('kind').value,mode:$('mode').value,drill:$('drill').checked})}
+$('form').onsubmit=e=>{
+ e.preventDefault()
+ const mode=$('mode').value
+ const body={target:$('target').value,title:$('title').value,notes:$('notes').value.trim()||$('title').value,
+             kind:$('kind').value,mode,drill:$('drill').checked}
+ if(mode==='codex'){
+  if(!cli.enabled||!$('codexConsent').checked){
+   $('error').textContent='Check the CLI settings and confirm this task before running it.'
+   return
+  }
+  body.codex_consent=true
+  resetConsent()
+ }
+ post('',body,mode==='codex'?(cli.fixture?'fixture':'codex'):null)
+}
 refresh();setInterval(refresh,800)
 </script></html>
