@@ -1,0 +1,8 @@
+PASS Transient failure: awaiting_approval
+PASS Stage attempts: [1, 2, 1, 1]
+PASS Approved local export: synthetic-local-export
+PASS Invalid citation: failed
+PASS Review attempts: 2
+PASS Operator recovery: awaiting_approval
+PASS Manual retries: 1
+PASS Recorded provider attempts: 0
