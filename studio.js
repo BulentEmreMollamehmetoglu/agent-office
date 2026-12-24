@@ -335,22 +335,20 @@ export function createStudio(canvas, onSelect) {
   station(2,-3,2.33,1.26)
   station(3,3,2.33,-.58)
 
-  const labelMaps=new Map()
+  // Repaint one texture per seat so changing room names cannot grow a GPU cache.
   function label(s) {
-    const key=s.index+':'+s.state
-    if (!labelMaps.has(key)){
-      const map=texture(400,112,c=>{
-        c.fillStyle=wordColors[s.state]||'#25383e'
-        c.beginPath();c.roundRect(2,2,396,108,50);c.fill()
-        c.fillStyle=s.state==='failed'?'#ffbf82':s.state==='busy'?'#aff39d':'#faf5de'
-        c.beginPath();c.arc(47,56,13,0,2*pi);c.fill()
-        c.fillStyle='#ffffff';c.textAlign='center';c.textBaseline='middle'
-        c.font='bold 53px system-ui,sans-serif'
-        c.fillText(names[s.index],222,54)
-      })
-      labelMaps.set(key,map)
-    }
-    s.badge.material.map=labelMaps.get(key)
+    const map=s.badge.material.map||texture(400,112,()=>{})
+    const c=map.image.getContext('2d')
+    c.clearRect(0,0,400,112)
+    c.fillStyle=wordColors[s.state]||'#25383e'
+    c.beginPath();c.roundRect(2,2,396,108,50);c.fill()
+    c.fillStyle=s.state==='failed'?'#ffbf82':s.state==='busy'?'#aff39d':'#faf5de'
+    c.beginPath();c.arc(47,56,13,0,2*Math.PI);c.fill()
+    c.fillStyle='#ffffff';c.textAlign='center';c.textBaseline='middle'
+    c.font='bold 53px system-ui,sans-serif'
+    c.fillText(s.name||names[s.index],222,54,302)
+    map.needsUpdate=true
+    s.badge.material.map=map
     s.badge.material.needsUpdate=true
   }
   stations.forEach(label)
@@ -361,13 +359,22 @@ export function createStudio(canvas, onSelect) {
     box(card,colors[to],.22,.036,.054,-.08,-.046,0)
     mail.push({card,from:stations[from].base.position,to:stations[to].base.position,time:performance.now()})
   }
-  let initialized=false
+  let initialized=false, shownRoom=0
   function update(desks,selected) {
+    const room=desks[0]?.roomId||0
+    if(room!==shownRoom){
+      shownRoom=room
+      initialized=false
+      for(const m of mail)m.card.removeFromParent()
+      mail.length=0
+    }
     stations.forEach((s,i)=>{
       const d=desks[i]
       if (!d)return
       s.halo.visible=selected===i
-      if (s.state===d.state && s.taskId===d.taskId) return
+      const name=d.role||names[i]
+      if (s.state===d.state && s.taskId===d.taskId && s.name===name) return
+      s.name=name
       const next=d.state
       if(initialized && next==='busy' && s.state!=='busy' && d.taskId!=null){
         if(i===1||i===2) {
@@ -382,7 +389,7 @@ export function createStudio(canvas, onSelect) {
       label(s)
       s.glow.color.set(({busy:0x5affb7,failed:0xff4a31,review:0xffb638,queued:0x72aaff,approved:0xb2ed85})[next]||0x657572)
     })
-    initialized=true
+    initialized=!!desks.length
   }
   // Batch fixed scenery by geometry and material to avoid individual draw calls.
   room.updateMatrixWorld()
