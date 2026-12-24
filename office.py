@@ -8,9 +8,10 @@ from typing import Literal
 
 import httpx
 from fastapi import HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field, ConfigDict, StrictBool
 
+import rooms
 from codex_bridge import Runner, RunnerError
 from editorial import configuration, DEADLINE, LIMIT
 
@@ -28,7 +29,9 @@ class Task(BaseModel):
     model_config = ConfigDict(extra="forbid")
     codex_consent: StrictBool = False
     title: str = Field(min_length=1, max_length=120)
-    kind: Literal["plan", "compare", "brief", "general"]
+    kind: Literal["plan", "compare", "brief", "general", "focus"]
+    room_id: rooms.RoomIndex | None = None
+    room_revision: rooms.RoomIndex | None = None
     notes: str = Field(min_length=1, max_length=3000)
     mode: Literal["simulation", "local", "codex"] = "simulation"
     drill: bool = False
@@ -39,11 +42,19 @@ def inputs(task):
     return [s.strip() for s in task["notes"].splitlines() if s.strip()]
 
 
+def assignment(task, role):
+    if task.get("room"):
+        return rooms.BRIEF[task["jobs"][role]["skill"]]
+    return BRIEFS[task["kind"]][role-1]
+
+
 def simulate(task, role):
     lines = inputs(task)
     if role == 0:
         return task["title"] + "\n" + "\n".join(
-            f"{ROLES[i]} → {BRIEFS[task['kind']][i-1]}" for i in task["plan"])
+            f"{task['jobs'][i]['role']} → {assignment(task, i)}" for i in task["plan"])
+    if task.get("room"):
+        return rooms.planning_result(task, role)
     # Curated example. Keep matching strict so unrelated user input stays on the generic path.
     if (task["kind"] == "compare" and task["title"] == "What should we do when the supplier API times out?"
             and lines == ["Immediate retry", "Retry queue"]):
@@ -143,6 +154,7 @@ class Office:
         self.signals = [asyncio.Event() for _ in ROLES]
         with self.connect() as db:
             db.execute("CREATE TABLE IF NOT EXISTS office(id INTEGER PRIMARY KEY, body TEXT)")
+            rooms.init_rooms(db)
 
     def connect(self):
         return sqlite3.connect(self.path)
@@ -163,6 +175,7 @@ class Office:
 
     def add(self, request, consent=None):
         t = request.model_dump()
+        rooms.validate_routing(t)
         accepted = t.pop("codex_consent")
         if t["mode"] == "codex":
             self.check_consent(consent)
@@ -179,14 +192,20 @@ class Office:
             db.execute("BEGIN IMMEDIATE")
             if db.execute("SELECT count(*) FROM office").fetchone()[0] >= 100:
                 raise HTTPException(409, "100-task limit reached. Open a new database.")
+            rooms.pin_room(db, t)
             key = db.execute("INSERT INTO office(body) VALUES ('')").lastrowid
             jobs = [dict(role=name, state="queued" if i == 0 else "idle", attempts=0, output="")
                     for i,name in enumerate(ROLES)]
+            if t.get("room"):
+                for i, desk in enumerate(t["room"]["specialists"], 1):
+                    jobs[i].update(role=desk["name"], skill=desk["skill"])
             t.update(requests=0, id=key, jobs=jobs, events=[], decision="", provider=configuration() if t["mode"]=="local" else None)
             for i in (1,2):
                 if i not in t["plan"]:
                     jobs[i]["state"] = "skipped"
             event(t, 0, "Task received")
+            if room := t.get("room"):
+                event(t, 0, f"{room['name']} · revision {room['revision']} · {room['budget']} min")
             self.signals[0].set()
             record(db, t)
             return view(t)
@@ -234,7 +253,7 @@ class Office:
                 for i in t["plan"]:
                     self.signals[i].set()
                     t["jobs"][i]["state"] = "queued"
-                    event(t, i, BRIEFS[t["kind"]][i-1])
+                    event(t, i, assignment(t, i))
             if role in (1,2) and all(t["jobs"][i]["state"] == "done" for i in t["plan"]):
                 t["jobs"][3]["state"] = "queued"
                 self.signals[3].set()
@@ -266,8 +285,10 @@ class Office:
                 outputs = [t["jobs"][i]["output"] for i in t["plan"]]
                 if not all(x.strip() for x in outputs):
                     raise ValueError
-                result = (f"{len(outputs)}/{len(t['plan'])} outputs received. Structure checked. Verify the content before approval.\n\n"
-                          + "\n\n".join(f"{ROLES[i]}\n{x}" for i,x in zip(t["plan"], outputs)))
+                review = (rooms.check_outputs(t) if t.get("room") else
+                          f"{len(outputs)}/{len(t['plan'])} outputs received. Structure checked. Verify the content before approval.")
+                result = review + "\n\n" + "\n\n".join(
+                    f"{t['jobs'][i]['role']}\n{x}" for i, x in zip(t["plan"], outputs))
             elif role and t["mode"] == "codex":
                 def count_process():
                     with self.connect() as db:
@@ -346,7 +367,14 @@ def routes(app, office):
     @app.get("/api/office")
     async def snapshot():
         with office.connect() as db:
-            return dict(local=bool(configuration()), codex=office.codex_info(), tasks=[view(t) for t in reversed(office.tasks(db))])
+            db.execute("BEGIN")
+            return dict(local=bool(configuration()), codex=office.codex_info(), rooms=rooms.rooms(db),
+                        tasks=[view(t) for t in reversed(office.tasks(db))])
+
+    @app.post("/api/office/rooms")
+    async def configure_room(room: rooms.Room):
+        with office.connect() as db:
+            return rooms.save_room(db, room)
 
     @app.post("/api/office")
     async def submit_office(request: Request, task: Task):
@@ -356,10 +384,24 @@ def routes(app, office):
     async def decide(request: Request, key: int, action: Literal["approved","rejected","retry","cancel"]):
         return office.action(key, action, request.headers.get("x-office-consent"))
 
+    def approved_task(key):
+        with office.connect() as db:
+            t = load(db, key)
+        if status(t) != "approved":
+            raise HTTPException(409, "Approval required.")
+        return t
+
+    @app.get("/api/office/{key}/plan.txt")
+    async def download_plan(key: int):
+        t = approved_task(key)
+        if not t.get("room"):
+            raise HTTPException(404, "This task has no planning room.")
+        # Render the exact reviewed packet. Never re-run planning or read live room settings here.
+        text = (f"{t['title']}\nAgent Office · Task #{key} · Approved · Local simulation\n\n"
+                f"{t['jobs'][3]['output']}\n")
+        return PlainTextResponse(text, headers={"Content-Disposition": f'attachment; filename="plan-{key}.txt"'})
+
     @app.get("/api/office/{key}/download")
     async def download(key: int):
-        with office.connect() as db:
-            t = load(db,key)
-        if status(t) != "approved":
-            raise HTTPException(409,"Approval required.")
+        t = approved_task(key)
         return JSONResponse(view(t), headers={"Content-Disposition":f'attachment; filename="task-{key}.json"'})

@@ -4,13 +4,45 @@
 <script type="importmap">{"imports":{"three":"/studio/three.module.min.js","three/addons/":"/studio/"}}</script>
 <header>
  <div class="brand"><svg aria-hidden="true" viewBox="0 0 40 40" width="32" height="32"><rect width="40" height="40" rx="11" fill="#244039"/><path d="M7 29V18L20 10L33 18V29" fill="none" stroke="#f1c780" stroke-width="3"/><circle cx="20" cy="24" r="6" fill="#fa905e"/></svg>Agent Office</div>
+ <div class="room-tools">
+  <label for="roomPicker">Room</label>
+  <select id="roomPicker" disabled><option value="0">Sunroom</option></select>
+  <button type="button" id="editRoom" class="link" hidden>Edit room</button>
+  <button type="button" id="createRoom" disabled>+ New room</button>
+ </div>
  <nav><a href="/essay">Video editor ↗</a><a href="/lab">Agent Lab ↗</a></nav>
  <span id="connection" role="status">Connecting…</span>
 </header>
+<dialog id="roomDialog" aria-labelledby="roomHeading" aria-describedby="roomIntro">
+ <form id="roomForm">
+  <div class="row"><h2 id="roomHeading">New planning room</h2><button type="button" class="link" id="closeRoom" aria-label="Close settings">×</button></div>
+  <p id="roomIntro" class="sub">Build a personal plan from your list. The CEO routes work and the Reviewer checks the outputs. These skills run locally in simulation.</p>
+  <div class="pair">
+   <label>Room name<input id="roomName" required autofocus maxlength="24" pattern="[A-Za-z][A-Za-z0-9 \-]*"></label>
+   <label>Budget in minutes<input id="roomBudget" required type="number" min="1" max="480" step="1"></label>
+  </div>
+  <small id="roomHint">Try 90 minutes with the sample recording session.</small>
+  <fieldset>
+   <legend>Specialist desks</legend>
+   <p class="sub">Pick two different skills. Use a distinct name for each desk.</p>
+   <div class="pair">
+    <label>First specialist<input id="leadName" required maxlength="14" pattern="[A-Za-z][A-Za-z0-9 \-]*"></label>
+    <label>First skill<select id="leadSkill"></select></label>
+   </div>
+   <div class="pair">
+    <label>Second specialist<input id="partnerName" required maxlength="14" pattern="[A-Za-z][A-Za-z0-9 \-]*"></label>
+    <label>Second skill<select id="partnerSkill"></select></label>
+   </div>
+   <small>Start names with a letter. Use English letters, numbers, spaces and hyphens.</small>
+  </fieldset>
+  <p id="roomError" class="warning" role="alert"></p>
+  <div class="tools"><button type="button" id="cancelRoom">Cancel</button><button class="primary" id="saveRoom">Save room</button></div>
+ </form>
+</dialog>
 <main>
 <div class="workspace">
 <section class="stage" id="stage">
- <div class="titlebar"><div><span class="eyebrow">01 &nbsp; / &nbsp; STUDIO</span><h1>Sunroom</h1></div>
+ <div class="titlebar"><div><span class="eyebrow" id="studioType">01 &nbsp; / &nbsp; STUDIO</span><h1 id="roomTitle">Sunroom</h1></div>
  <div class="viewtools">
   <button type="button" id="reset" title="Reset camera" aria-label="Reset camera" hidden>⟲</button>
   <button type="button" id="expand" title="Expand view" aria-label="Expand view" hidden>⛶</button>
@@ -27,11 +59,17 @@
 <aside>
 <form class="box" id="form">
 <div class="row"><h2>New task</h2><button type="button" class="link" id="sample">Load example</button></div>
+<div id="roomSummary" hidden></div>
+<div id="roomChanged" hidden>
+ <p id="changeText" role="alert"></p>
+ <button id="acceptRoom" type="button">Use updated room</button>
+</div>
 <label>What should we work on?<input required maxlength="120" id="title" placeholder="Compare two retry strategies"></label>
 <label>Assign to<select id="target"><option value="ceo">CEO · both specialists</option><option value="analyst">Analyst only</option><option value="designer">Designer only</option></select></label>
-<label>Task type<select id="kind"><option value="plan">Work plan</option><option value="compare">Compare options</option><option value="brief">Summarize notes</option><option value="general">Custom brief</option></select></label>
-<label>Notes · one item per line<textarea rows="3" id="notes" maxlength="3000" placeholder="Immediate retry&#10;Retry queue"></textarea></label>
-<label>Run with<select id="mode" aria-describedby="info">
+<label id="typeLabel">Task type<select id="kind"><option value="plan">Work plan</option><option value="compare">Compare options</option><option value="brief">Summarize notes</option><option value="general">Custom brief</option></select></label>
+<label><span id="notesLabel">Notes · one item per line</span><textarea rows="3" id="notes" aria-describedby="notesHelp" maxlength="3000" placeholder="Immediate retry&#10;Retry queue"></textarea></label>
+<p id="notesHelp" class="sub" hidden>Enter 1–12 lines. P1 is highest priority, P3 lowest. Allow 1–480 minutes for each task.</p>
+<label id="modeLabel">Run with<select id="mode" aria-describedby="info">
 <option value="simulation">Simulation · no model</option>
 <option value="local" disabled>Local model · off</option>
 <option value="codex" disabled>Codex CLI · off</option>
@@ -53,6 +91,8 @@
 <script>
 const $=id=>document.getElementById(id)
 const roles=['CEO','Analyst','Designer','Reviewer','You']
+const skillNames={schedule:'Schedule',audit:'Capacity audit',checklist:'Checklist'}
+const skillHints={schedule:'Fit work into the time budget by priority.',audit:'Check capacity and identify work that may slip.',checklist:'Make an ordered checklist and flag deferred work.'}
 const labels={queued:'Queued',busy:'Working',skipped:'Sleeping',idle:'Sleeping',done:'Done',failed:'Failed',review:'Awaiting approval',approved:'Approved',rejected:'Rejected',cancelled:'Cancelled'}
 let studio=null, deskState=[], currentSelection=0, focusIndex=null
 const motion=matchMedia('(prefers-reduced-motion: reduce)')
@@ -62,7 +102,8 @@ const rooms=roles.slice(0,4).map((name,i)=>{
  room.setAttribute('aria-label',name)
  room.tabIndex=0
  room.className='room'
- room.innerHTML='<div class="dot"></div><h3>'+name+'</h3><span class="pill"></span><span class="assignment"></span>'
+ room.innerHTML='<div class="dot"></div><h3></h3><span class="pill"></span><span class="assignment"></span>'
+ room.querySelector('h3').textContent=name
  $('floor').append(room)
  return room
 })
@@ -113,9 +154,11 @@ function inspectDesk(){
  const i=focusIndex,d=deskState[i]
  const task=tasks.find(x=>x.id===d?.taskId)
  const job=task?.jobs[i]
- $('deskName').textContent=roles[i]+' · '+(labels[d?.state]||'Available')
+ $('deskName').textContent=(d?.role||roles[i])+' · '+(labels[d?.state]||'Available')
  const descriptions=['Routes each brief to the assigned desks.','Examines risks and evidence.','Proposes a concrete next step.','Checks the packet before your decision.']
- $('deskDetails').textContent=job?'#'+task.id+' · '+(job.error||job.output||task.title):descriptions[i]
+ const assignment=activeRoom?.specialists[i-1]
+ const hint=assignment?skillHints[assignment.skill]:descriptions[i]
+ $('deskDetails').textContent=job?'#'+task.id+' · '+job.role+' · '+(job.error||job.output||task.title):hint
 }
 function unfocus(){
  focusIndex=null;inspectDesk();studio?.reset()
@@ -164,6 +207,152 @@ const testLabel='Test CLI · no inference'
 const source=t=>t.mode==='codex'?(t.codex_fixture?testLabel:'Codex CLI'):t.mode==='local'?'Local model':'Simulation'
 let selected=0,snapshot='',tasks=[],seq=0,sending=false
 let cli={enabled:false,fixture:false,model:null}
+let activeRoom=null, profiles=[], allTasks=[], editing=null, savingRoom=false, ready=false
+const drafts=new Map()
+const defaultNotes=$('notes').placeholder, defaultTitle=$('title').placeholder
+const skillFields=['lead','partner']
+const clientHeaders={'Content-Type':'application/json','X-Office-Client':'desk'}
+for(const key of skillFields){
+ for(const [id,name] of Object.entries(skillNames)){
+  $(key+'Skill').add(new Option(name,id))
+ }
+}
+function roomControls(){
+ $('roomPicker').disabled=!ready||sending
+ $('createRoom').disabled=!ready||sending||profiles.length>=6
+ $('createRoom').title=profiles.length>=6?'All six planning rooms are in use':'Create a planning room'
+ $('editRoom').disabled=sending||!$('roomChanged').hidden
+ $('editRoom').hidden=!activeRoom
+}
+function showSettings(room){
+ editing=room
+ $('roomHeading').textContent=room?'Edit planning room':'New planning room'
+ $('roomHint').textContent=room?'Changes apply to new tasks only. Existing tasks keep their original settings.':'Try 90 minutes with the sample recording session.'
+ let name='Focus'
+ for(let n=2;profiles.some(x=>x.name.toLowerCase()===name.toLowerCase());n++)name='Focus '+n
+ $('roomName').value=room?.name||name
+ $('roomBudget').value=room?.budget||90
+ const seats=room?.specialists||[{name:'Planner',skill:'schedule'},{name:'Auditor',skill:'audit'}]
+ skillFields.forEach((key,i)=>{
+  $(key+'Name').value=seats[i].name
+  $(key+'Skill').value=seats[i].skill
+ })
+ $('roomError').textContent=''
+ $('roomDialog').showModal()
+ $('roomName').select()
+}
+$('createRoom').onclick=()=>showSettings(null)
+$('editRoom').onclick=()=>showSettings(activeRoom)
+$('cancelRoom').onclick=$('closeRoom').onclick=()=>{if(!savingRoom)$('roomDialog').close()}
+$('roomDialog').oncancel=e=>{if(savingRoom)e.preventDefault()}
+$('roomForm').onsubmit=async e=>{
+ e.preventDefault()
+ if(savingRoom)return
+ const specialists=skillFields.map(key=>({name:$(key+'Name').value.trim(),skill:$(key+'Skill').value}))
+ const data={name:$('roomName').value.trim(),budget:$('roomBudget').valueAsNumber,specialists}
+ if(editing)Object.assign(data,{id:editing.id,revision:editing.revision})
+ const issue=$('roomError')
+ issue.textContent=''
+ if(specialists[0].skill===specialists[1].skill){issue.textContent='Choose two different skills.';return}
+ const names=specialists.map(s=>s.name.toLowerCase())
+ if(new Set(['ceo','reviewer','you',...names]).size!==5){issue.textContent='Choose two distinct names other than CEO, Reviewer and You.';return}
+ savingRoom=$('saveRoom').disabled=true
+ try{
+  const r=await fetch('/api/office/rooms',{method:'POST',headers:clientHeaders,body:JSON.stringify(data)})
+  const saved=await r.json()
+  if(!r.ok)throw Error(typeof saved.detail==='string'?saved.detail:'Check both names, skills and time budget.')
+  ++seq
+  const others=profiles.filter(x=>x.id!==saved.id)
+  setRooms([...others,saved].sort((a,b)=>a.id-b.id),saved.id,true)
+  $('roomDialog').close()
+  $('roomPicker').focus()
+  refresh()
+ }catch(err){issue.textContent=err.message}
+ finally{savingRoom=$('saveRoom').disabled=false}
+}
+function restoreRoom(){
+ try{return Number(sessionStorage.getItem('office-room'))}catch{return 0}
+}
+function requestRoomUpdate(room){
+ const names=room.specialists.map(x=>x.name+' · '+skillNames[x.skill])
+ $('roomChanged').hidden=false
+ $('changeText').textContent='Settings changed elsewhere. Revision '+room.revision+' uses '+room.budget+' min with '+names.join(' and ')+'. Your notes are preserved. Check routing after switching.'
+ $('acceptRoom').onclick=()=>switchRoom(room)
+ roomControls()
+ updateStart()
+}
+function setRooms(list,id,fromEditor=false){
+ profiles=list
+ $('roomPicker').replaceChildren(new Option('Sunroom','0'))
+ for(const x of list)$('roomPicker').add(new Option(x.name,x.id))
+ const room=list.find(x=>x.id===id)||null
+ ready=true
+ if(!fromEditor&&room&&room.id===activeRoom?.id&&room.revision!==activeRoom.revision){
+  $('roomPicker').value=String(id)
+  requestRoomUpdate(room)
+ }else if((room?.id||0)!==(activeRoom?.id||0)||room?.revision!==activeRoom?.revision){
+  switchRoom(room)
+ }else{
+  $('roomPicker').value=String(room?.id||0)
+  roomControls()
+ }
+}
+function switchRoom(room){
+ const old=activeRoom?.id||0,id=room?.id||0,custom=!!room
+ $('roomChanged').hidden=true
+ if(old!==id){
+  drafts.set(old,{revision:activeRoom?.revision,title:$('title').value,notes:$('notes').value,kind:$('kind').value})
+  const draft=drafts.get(id)
+  $('title').value=draft?.title||''
+  $('notes').value=draft?.notes||''
+  selected=0
+ }
+ activeRoom=room
+ $('roomPicker').value=String(id)
+ try{sessionStorage.setItem('office-room',id)}catch{}
+ roomControls()
+ $('roomTitle').textContent=room?.name||'Sunroom'
+ document.title=$('roomTitle').textContent+' · Agent Office'
+ $('studioType').textContent=custom?'PLANNING  /  REVISION '+room.revision:'01  /  STUDIO'
+ $('error').textContent=''
+ $('title').placeholder=custom?'Plan a recording session':defaultTitle
+ $('notes').placeholder=custom?'P1 | 35 | Draft outline\nP2 | 30 | Record narration':defaultNotes
+ $('notes').required=custom
+ $('notes').rows=custom?5:3
+ $('notesLabel').textContent=custom?'Priority | Minutes | Task':'Notes · one item per line'
+ $('notesHelp').hidden=$('roomSummary').hidden=!custom
+ $('modeLabel').hidden=$('typeLabel').hidden=$('kind').disabled=$('mode').disabled=custom
+ $('mode').value='simulation'
+ $('kind').querySelector('[value=focus]')?.remove()
+ if(custom)$('kind').add(new Option('Personal plan','focus'))
+ $('kind').value=custom?'focus':drafts.get(0)?.kind||'plan'
+ $('target').value='ceo'
+ currentSelection=0
+ $('roomSummary').replaceChildren()
+ if(custom)node($('roomSummary'),'strong',room.budget+' min · Personal plan')
+ for(const i of [1,2]){
+  const specialist=room?.specialists[i-1]
+  roles[i]=specialist?.name||(i===1?'Analyst':'Designer')
+  $('target').options[i].textContent=roles[i]+' only'
+  if(custom)node($('roomSummary'),'span',roles[i]+' · '+skillNames[specialist.skill])
+ }
+ unfocus()
+ explainMode()
+ showRoomTasks()
+ highlight()
+ const draft=drafts.get(id)
+ if(room&&old!==id&&draft&&draft.revision!==room.revision&&(draft.title||draft.notes)){
+  requestRoomUpdate(room)
+ }
+}
+function showRoomTasks(){
+ tasks=allTasks.filter(t=>t.room?.id===activeRoom?.id)
+ render()
+}
+$('roomPicker').onchange=()=>switchRoom(profiles.find(x=>x.id===Number($('roomPicker').value))||null)
+function savedRole(t,index){
+ return t.jobs[index]?.role||roles[index]
+}
 function showUsage(d,j,fixture){
  if(!j.usage)return
  const fields=[
@@ -203,13 +392,18 @@ function render(){
  }
  deskState=rooms.map((el,i)=>{
   const active=tasks.find(x=>x.jobs[i].state==='busy')
-  const x=active||t,j=x?.jobs[i]
+  // A completed job from an older profile never becomes the new specialist's work.
+  const historical=t?.room && t.room.revision!==activeRoom.revision
+  const x=active||(historical?null:t),j=x?.jobs[i]
+  const role=active?j.role:roles[i]
+  el.querySelector('h3').textContent=role
+  el.setAttribute('aria-label',role)
   const state=i===3&&['review','approved'].includes(x?.status)?x.status:j?.state||'idle'
   el.className='room '+state+(i===$('target').selectedIndex?' chosen':'')
   el.querySelector('.pill').textContent=labels[state]
   el.querySelector('.assignment').textContent=x?'#'+x.id+(j.attempts?' · '+j.attempts+'/2':''):''
   el.setAttribute('aria-description',labels[state]+(x?' · Task '+x.id:''))
-  return {state,taskId:x?.id??null,role:roles[i]}
+  return {state,taskId:x?.id??null,role,roomId:activeRoom?.id||0}
  })
  studio?.update(deskState,currentSelection)
  inspectDesk()
@@ -217,7 +411,7 @@ function render(){
  $('jump').textContent=t?.status==='failed'?'View failure ↓':t?.status==='review'?'Review outputs ↓':'Inspect task ↓'
  $('liveMode').textContent=t?'#'+t.id+' · '+source(t):'No active task'
  const recent=t?.events.at(-1)
- $('latest').textContent=recent?roles[recent.role]+'  /  '+recent.action:'All quiet. Pick a desk to begin.'
+ $('latest').textContent=recent?savedRole(t,recent.role)+'  /  '+recent.action:'All quiet. Pick a desk to begin.'
  const p=$('results'),events=$('events');p.replaceChildren();events.replaceChildren()
  if(!t){
   node(p,'h2','Task outputs')
@@ -227,6 +421,37 @@ function render(){
  }
  node(p,'small','#'+t.id+' · '+labels[t.status]+' · '+source(t))
  node(p,'h2',t.title)
+ if(t.room){
+  const config=t.room
+  node(p,'small',config.name+' · Revision '+config.revision+' · '+config.budget+' min','usage')
+  if(config.revision!==activeRoom.revision){
+   node(p,'p','This task keeps its original settings. New work uses revision '+activeRoom.revision+'.','sub')
+  }
+  const inputs=node(p,'details','')
+  node(inputs,'summary','Original task list')
+  node(inputs,'pre',t.notes)
+  const reuse=node(inputs,'button','Reuse list in a new task')
+  reuse.type='button'
+  reuse.id='reuseList'
+  reuse.onclick=()=>{
+   if(sending||t.room.id!==activeRoom?.id)return
+   if(($('title').value||$('notes').value)&&!confirm('Replace the current draft with this task list?'))return
+   $('title').value=t.title
+   $('notes').value=t.notes
+   $('target').value='ceo'
+   $('mode').value='simulation'
+   explainMode()
+   highlight()
+   $('notes').focus()
+  }
+  const stages=t.jobs.filter(j=>j.state!=='skipped')
+  const done=stages.filter(j=>j.state==='done').length
+  const row=node(p,'div','','progress')
+  const meter=node(row,'progress','')
+  meter.id='progress';meter.max=stages.length;meter.value=done
+  meter.setAttribute('aria-label','Completed stages')
+  node(row,'small',done+' of '+stages.length+' stages complete')
+ }
  if(t.mode==='codex'){
   const fields=[t.codex_fixture?'Test CLI runs':'CLI runs',String(t.cli_runs||0)]
   if(t.requested_model)fields.push('Requested model',t.requested_model)
@@ -248,7 +473,15 @@ function render(){
   }
  }
  if(t.status==='review'){action('Approve','approved');action('Reject','rejected')}
- if(t.status==='approved'){const link=node(actions,'a','Download JSON ↓','download');link.href='/api/office/'+t.id+'/download'}
+ if(t.status==='approved'){
+  if(t.room){
+   const plan=node(actions,'a','Save plan (.txt)','primary')
+   plan.id='savePlan'
+   plan.href='/api/office/'+t.id+'/plan.txt'
+  }
+  const link=node(actions,'a','Download JSON ↓','download')
+  link.href='/api/office/'+t.id+'/download'
+ }
  if(t.status==='failed'){
   node(p,'p','A step failed. Completed outputs are preserved.','warning')
   if(t.jobs.some(j=>j.state==='failed'&&j.attempts<2))action('Retry','retry')
@@ -259,7 +492,9 @@ function render(){
  for(const i of [3,0,1,2]){
   if(t.jobs[i].state==='skipped')continue
   const j=t.jobs[i],d=node(p,'details','')
-  node(d,'summary',roles[i]+' · '+labels[j.state])
+  node(d,'summary',j.role+' · '+labels[j.state])
+  const saved=t.room?.specialists[i-1]
+  if(saved)node(d,'small',skillNames[saved.skill])
   if(j.error)node(d,'p',j.error,'warning')
   if(j.output)node(d,'pre',j.output)
   else if(!j.error)node(d,'small',j.state==='cancelled'||j.state==='failed'?'No output.':'Waiting for output.')
@@ -268,12 +503,12 @@ function render(){
  }
  for(const e of [...t.events].reverse()){
   const div=node(events,'div','','event')
-  node(div,'small',new Date(e.at*1000).toLocaleTimeString('en-US')+' · '+roles[e.role])
+  node(div,'small',new Date(e.at*1000).toLocaleTimeString('en-US')+' · '+savedRole(t,e.role))
   node(div,'div',e.action)
  }
 }
 function updateStart(){
- $('start').disabled=sending||($('mode').value==='codex'&&(!cli.enabled||!$('codexConsent').checked))
+ $('start').disabled=!ready||sending||!$('roomChanged').hidden||($('mode').value==='codex'&&(!cli.enabled||!$('codexConsent').checked))
 }
 $('codexConsent').onchange=updateStart
 function resetConsent(){
@@ -289,7 +524,9 @@ function explainMode(){
  $('codexConsent').disabled=!useCli
  $('codexConsent').required=useCli
  resetConsent()
- if(useCli){
+ if(activeRoom){
+  $('info').textContent='Simulation · Local planning rules only. No model calls or calendar changes.'
+ }else if(useCli){
   $('consentText').textContent=cli.fixture?'Run this task with the test CLI.':'Allow Codex to process this task using my account.'
   $('info').textContent=cli.fixture?testLabel+'. Uses a synthetic subprocess.':
     'Codex sends the task and notes to OpenAI for each assigned specialist. Usage limits and charges may apply. Exclude sensitive data.'+
@@ -315,15 +552,25 @@ async function refresh(){
    opt.textContent=!cli.enabled?'Codex CLI · off':cli.fixture?testLabel:'Codex CLI · remote'
    if($('mode').value==='codex')explainMode()
   }
-  const next=JSON.stringify(data.tasks)
-  if(next!==snapshot){snapshot=next;tasks=data.tasks;render()}
+  const next=JSON.stringify([data.rooms,data.tasks])
+  if(next!==snapshot){
+   snapshot=next
+   allTasks=data.tasks
+   const list=data.rooms||[]
+   if(!ready||JSON.stringify(list)!==JSON.stringify(profiles)){
+    setRooms(list,ready?activeRoom?.id||0:restoreRoom())
+    updateStart()
+   }
+   showRoomTasks()
+  }
  }catch{$('connection').textContent='Disconnected · Retrying'}
 }
 async function post(path,body,consent=null){
  if(sending)return
  sending=true
  $('error').textContent='';$('start').disabled=true
- const headers={'Content-Type':'application/json','X-Office-Client':'desk'}
+ roomControls()
+ const headers={...clientHeaders}
  if(consent)headers['X-Office-Consent']=consent
  try{
   const r=await fetch('/api/office'+path,{method:'POST',headers,body:JSON.stringify(body)})
@@ -337,6 +584,7 @@ async function post(path,body,consent=null){
   error.textContent=e.message
  }finally{
   sending=false
+  roomControls()
   updateStart()
  }
 }
@@ -345,14 +593,24 @@ for(const key of ['title','notes','kind','target'])$(key).addEventListener('inpu
 explainMode()
 $('sample').onclick=()=>{
  if(($('title').value||$('notes').value)&&!confirm('Replace the current form with a sample task?'))return
- unfocus();$('target').value='ceo';highlight();$('kind').value='compare';$('title').value='What should we do when the supplier API times out?'
- $('notes').value='Immediate retry\nRetry queue';$('mode').value='simulation';explainMode()
+ unfocus();$('target').value='ceo';highlight()
+ if(activeRoom){
+  $('title').value='Prepare a personal recording session'
+  $('notes').value='P1 | 35 | Draft outline\nP2 | 30 | Record narration\nP1 | 40 | Check references\nP3 | 10 | Back up notes'
+ }else{
+  $('kind').value='compare'
+  $('title').value='What should we do when the supplier API times out?'
+  $('notes').value='Immediate retry\nRetry queue'
+ }
+ $('mode').value='simulation';explainMode()
 }
 $('form').onsubmit=e=>{
  e.preventDefault()
- const mode=$('mode').value
+ if(!ready||!$('roomChanged').hidden)return
+ const mode=activeRoom?'simulation':$('mode').value
  const body={target:$('target').value,title:$('title').value,notes:$('notes').value.trim()||$('title').value,
              kind:$('kind').value,mode,drill:$('drill').checked}
+ if(activeRoom)Object.assign(body,{kind:'focus',notes:$('notes').value,room_id:activeRoom.id,room_revision:activeRoom.revision})
  if(mode==='codex'){
   if(!cli.enabled||!$('codexConsent').checked){
    $('error').textContent='Check the CLI settings and confirm this task before running it.'

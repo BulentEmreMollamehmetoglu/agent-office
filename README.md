@@ -2,6 +2,8 @@
 
 Open the English-language office at **http://127.0.0.1:8767/**. The CEO dispatches a short text task to an analyst and a designer. Click a specialist desk or use the accessible target selector to route to just one. Click the reviewer to inspect the current result. Sunroom uses original 3D geometry, articulated characters and a WebGL2 camera. Live counters and desk states come from SQLite through the local API.
 
+Create a **planning room** to make a personal schedule or checklist from a time budget. This local workflow uses deterministic rules and needs no provider. Open Sunroom for the general task workspace and its optional adapters.
+
 ## Run
 
 Use a Python 3.12 virtual environment, one app process per database, and a loopback address only.
@@ -12,6 +14,30 @@ Use a Python 3.12 virtual environment, one app process per database, and a loopb
 
 The private review ZIP includes the required Three.js runtime modules, so you can skip npm when using that package. For a Git checkout, the npm step installs the pinned Three.js dependency locally. No runtime CDN or remote scene assets are used. Without those modules or WebGL2, the desk list still supports the entire task flow.
 
+## Try a personal planning room
+
+1. Click **+ New room**. Save the suggested Focus room with 90 minutes, Planner on Schedule and Auditor on Capacity audit. Give each desk a different skill. The CEO and Reviewer remain fixed.
+2. Select **Load example**. Check **Simulate a failure to test recovery** and click **Assign task**. The example uses synthetic notes. You can replace them with your own text.
+
+       P1 | 35 | Draft outline
+       P2 | 30 | Record narration
+       P1 | 40 | Check references
+       P3 | 10 | Back up notes
+
+3. The CEO assigns both desks. The Planner saves a schedule. The Auditor fails once. Reload, click **Retry**, then inspect the saved Planner output and the Auditor's second attempt. The meter counts completed stages among the assigned desks, CEO and Reviewer.
+4. The request totals 115 minutes. The 90-minute session fits the outline, references and backup in 85 minutes. Narration needs a 30-minute block and is deferred. Check those priorities. **Approve** enables **Save plan (.txt)** and **Download JSON**. **Reject** permanently closes the task without either download.
+5. Click **Edit room**. Set the budget to 120, rename Auditor to Finisher and select Checklist. Save. The original task still shows the 90-minute revision in its results. Expand **Original task list** and choose **Reuse list in a new task**. Click the Finisher desk and assign the list. Only the checklist specialist works on that brief. The CEO and Reviewer still run.
+
+**Rules and limits.** Use 1–12 nonblank lines in the form `priority | minutes | task`. Use P1, P2 or P3, whole minutes from 1 to 480, and 1–140 characters without a pipe for each task. Each entry retains its source line number. Whole tasks are considered in priority order, keeping input order within each priority. A task that will not fit is deferred and the next one is considered. Times start at 00:00 elapsed. The plan assumes independent tasks and does not optimize a calendar or enforce dependencies. The audit uses the same rule and reports demand by priority. The checklist is a printable text list.
+
+**Storage and safety.** Up to six named planning rooms share four local workers and one 100-task database. They organize work and history within a single-user workspace. They do not isolate data between users. The same 3D room shows the selected team's names and recorded tasks. Changing rooms resets execution to Simulation. Draft text stays in memory per room while the page is open. Reload restores the selected room and submitted work. Unsaved drafts are lost on reload. Planning rooms accept only simulation, even when a provider is configured in Sunroom. The UI may run a failure drill. The scheduling calculations and checkpoints are real. Nothing is sent to a calendar, a model or another person.
+
+### Interview walkthrough
+
+Start a two-desk plan with the failure drill. Explain why an edit made between failure and retry must leave the plan reproducible. Room saves check the expected revision. Dispatch validates the same revision and copies the complete room into the task in one SQLite write transaction. Each job stores its role, skill, attempts and output. Worker completion checks the attempt number. Interruptions require explicit retry, so completed outputs survive. The reviewer recomputes the selected skills from that saved configuration and checks the text before offering approval. This detects mismatched packets but cannot validate the user's time estimates. Both export endpoints enforce the decision on the server and return only saved work.
+
+For an automated demonstration, install the browser dependencies under **Verify** and run `python check_rooms.py`. Set `CHECK_WEBGL=1` to exercise the 3D view in software Chromium, and `PILOT_EVIDENCE=../pilot-evidence` to save synthetic screenshots and approved files. It starts a disposable loopback app, simulates a failure, reloads, retries, downloads both formats, changes the profile on a phone-sized viewport, tests single-desk routing, rejects that task and checks a concurrent edit. The normal Python suite also exercises restart recovery, stale revisions, concurrent writers, profile limits, preserved old records and blocked exports.
+
 ### Explore the studio
 
 - Drag to orbit the room. Use the wheel or pinch gesture to zoom. Use the camera reset button to restore the original framing. Expand the scene for a closer view, then press Escape to return.
@@ -21,7 +47,7 @@ The private review ZIP includes the required Three.js runtime modules, so you ca
 
 The default is **Simulation**. Offline templates organize supplied lines as a plan, comparison checklist, extractive brief or custom outline. They cannot research a topic or perform external work. Type a request of up to 120 characters and optionally supply up to 12 lines (3,000 characters total). The UI uses the title when lines are omitted. Comparisons require at least two options. No automatic posting, shell execution, tools or private workspace access.
 
-## One-minute walkthrough
+## Sunroom walkthrough
 
 1. Click **Load example** to compare immediate retry with a retry queue after a supplier API timeout. This exact sample uses curated simulation text. It never contacts a supplier. Click **Assign task**. The CEO validates the routing choice and category against a fixed set of assignments. Watch both specialists work independently. Each desk displays the active task ID, or the selected task's checkpoint when idle. Select a task card for its events and outputs.
 2. Try **Simulate a failure to test recovery** with a new simulation. The last assigned specialist fails once. Reload the page before pressing **Retry**. For the team example, only the Designer runs twice. Check that the Analyst’s first result survives. Restarting the app keeps queued jobs and marks interrupted work for explicit recovery.
@@ -76,6 +102,8 @@ The request counter records initiated HTTP attempts, including failures. No toke
     python -m pip install playwright
     python -m playwright install chromium --only-shell
     python check_office.py
+    python check_rooms.py
+    python check_cli.py
     python check_desk.py --assist
 
 Run CHECK_WEBGL=1 python check_office.py for the optional Chromium software-WebGL checks on a trusted local build. The browser check uses a temporary database on port 18771 and writes three synthetic screenshots. It covers parallel desks, a failed role and recovery, page reload, approval and download, then direct mobile assignment, rejection and card selection. Set CHROMIUM to override the test browser. The legacy simulator is at /lab and the video workflow is at /essay.
