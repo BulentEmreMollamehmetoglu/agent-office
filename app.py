@@ -5,6 +5,8 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.responses import HTMLResponse, JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from pydantic import BaseModel, Field
@@ -18,8 +20,8 @@ class Review(BaseModel):
     decision:Literal["approve","reject"]
     reviewer:str=Field(min_length=1,max_length=80)
 
-def create_app(path,provider=None):
-    office = Office(path)
+def create_app(path,provider=None,*, runner=None):
+    office = Office(path, runner=runner)
     lab=Lab(path,provider);workers=Workers(lab)
     @asynccontextmanager
     async def lifespan(app):
@@ -32,7 +34,7 @@ def create_app(path,provider=None):
                 job.cancel()
             await asyncio.gather(*loops, return_exceptions=True)
             workers.stop()
-    app=FastAPI(title="Agent Lab",version="0.1.0",lifespan=lifespan)
+    app=FastAPI(title="Agent Office",version="0.1.0",lifespan=lifespan)
     app.add_middleware(TrustedHostMiddleware,allowed_hosts=["127.0.0.1","localhost","testserver"])
     @app.middleware("http")
     async def local_boundary(request:Request,call_next):
@@ -40,7 +42,14 @@ def create_app(path,provider=None):
         if request.method=="POST" and origin and origin not in (f"http://{host}",f"https://{host}"):
             return JSONResponse({"detail":"Cross-origin changes are blocked."},status_code=403)
         response=await call_next(request);response.headers["Cache-Control"]="no-store";response.headers["X-Content-Type-Options"]="nosniff"
+        response.headers["X-Frame-Options"]="DENY"
         return response
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(request:Request, exc:RequestValidationError):
+        # Framework validation errors normally echo the bad field, including accidental secrets.
+        if request.url.path.startswith("/api/office"):
+            return JSONResponse({"detail":"Check the supplied fields, sizes and supported values."}, status_code=422)
+        return await request_validation_exception_handler(request, exc)
     @app.exception_handler(LabError)
     async def error(request,exc):return JSONResponse({"detail":str(exc)},status_code=409)
     @app.get("/lab",response_class=HTMLResponse)
@@ -70,6 +79,8 @@ def create_app(path,provider=None):
     from essays import mount
     mount(app,path)
     routes(app, office)
+    from studio_routes import mount_studio
+    mount_studio(app)
     return app
 
 def main():

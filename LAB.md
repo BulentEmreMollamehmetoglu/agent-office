@@ -42,7 +42,7 @@ python demo.py
 python app.py
 ```
 
-On macOS/Linux use `python3 -m venv .venv`, then `source .venv/bin/activate`. Open [http://127.0.0.1:8767/](http://127.0.0.1:8767/). The API interface is at [http://127.0.0.1:8767/docs](http://127.0.0.1:8767/docs). This is a loopback-only service, and the database is initialized automatically.
+On macOS/Linux use `python3 -m venv .venv`, then `source .venv/bin/activate`. Open [http://127.0.0.1:8767/lab](http://127.0.0.1:8767/lab). The API interface is at [http://127.0.0.1:8767/docs](http://127.0.0.1:8767/docs). This is a loopback-only service, and the database is initialized automatically.
 
 ### Walkthrough
 
@@ -86,7 +86,7 @@ Linux/macOS: export the same environment variables before starting. Strict liter
 
 ## Inspiration and provenance
 
-The general idea of on-demand agents, role visibility, bounded loops and human-controlled publication was inspired by Selma Kocabıyık's writings [A Şirketi](https://www.selma.codes/blog/a-sirketi) and [Sleeping agents](https://www.selma.codes/blog/uyuyan-ajanlar). This independent agent-assisted implementation uses original source, interface and synthetic data; it does not incorporate the Ajan Ofisi source or assets. The focus is durable state, lease fencing, controlled recovery and a local educational workflow.
+The general idea of on-demand agents, role visibility, bounded loops and human-controlled publication was inspired by Selma’s essays [The company](https://www.selma.codes/blog/a-sirketi) and [Sleeping agents](https://www.selma.codes/blog/uyuyan-ajanlar). This independent agent-assisted implementation uses original source, interface and synthetic data; it does not incorporate the reference project's source or assets. The focus is durable state, lease fencing, controlled recovery and a local educational workflow.
 
 ## Limitations
 
