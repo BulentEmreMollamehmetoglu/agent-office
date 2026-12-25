@@ -126,5 +126,5 @@ class OfficeTests(unittest.TestCase):
         self.assertEqual(t["plan"],[2])
         self.assertEqual(t["jobs"][1]["attempts"],0)
         self.assertEqual(t["requests"],0)
-        self.assertIn("Tasarımcı",t["jobs"][3]["output"])
-        self.assertNotIn("Analist",t["jobs"][3]["output"])
+        self.assertIn("Designer",t["jobs"][3]["output"])
+        self.assertNotIn("Analyst",t["jobs"][3]["output"])
