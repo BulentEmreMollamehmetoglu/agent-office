@@ -1,6 +1,6 @@
 # Agent Office • Local task workspace
 
-Plan a work session, review the output and keep a local record. The animated office reflects SQLite task state. **Simulation starts by default.** Planning uses deterministic rules. Live Codex is optional and has not been verified end to end.
+Plan a work session, review the output and keep a local record. The animated office reflects SQLite task state. **Simulation starts by default.** Planning uses deterministic rules. Live Codex is optional; a single real, review-gated editorial task was verified locally on 27 December 2026. See [live acceptance evidence](docs/live-codex-acceptance-2026-12-27.md).
 
 ## Everyday uses
 
@@ -78,7 +78,7 @@ The default simulation runs without a model. **Codex CLI** is a separate, opt-in
 
 ### Operator setup
 
-1. Use a trusted, single-user POSIX host with Python 3.12 and an approved, current [Codex CLI](https://developers.openai.com/codex/cli/reference/) installation. Prefer a dedicated OS account or container with no unrelated files, secrets or connected tools. Use an absolute, resolved executable path owned by you or root, without group or world write access. The child PATH is /usr/bin:/bin.
+1. Use a trusted, single-user POSIX host with Python 3.12 and an approved, current [Codex CLI](https://developers.openai.com/codex/cli/reference/) installation. Prefer a dedicated OS account or container with no unrelated files, secrets or connected tools. Use the complete official CLI package, including its version-matched code-mode host when the selected model requires it. A standalone CLI executable may lack that component. Use an absolute, resolved executable path owned by you or root, without group or world write access. The child PATH is /usr/bin:/bin.
 2. Choose two separate private directories owned by that account, with mode 0700 and no symlinks. Use an empty scratch root outside a project. Choose an existing, dedicated Codex home already authenticated with ChatGPT. Exclude custom configuration, skills, hooks, rules, project instructions and integrations. The app never opens credential or session files, signs in, or accepts keys via its API. The CLI itself needs its normal auth store. Do not copy credentials into the project.
 3. Replace the example paths below. If the status check does not confirm ChatGPT, stop. Do not paste its output into logs or chat. Check CLI flags with the help command. Keep the integration off if safety switches, account limits or billing are uncertain.
 
@@ -103,7 +103,7 @@ The default simulation runs without a model. **Codex CLI** is a separate, opt-in
 
 ### No-cost verification
 
-Run **python check_cli.py** after installing the browser dependencies below. It injects a synthetic executable into a disposable app. The browser says **Test CLI · no inference**. This runs real child processes, checks fresh consent, two-role execution, export, cancellation and bounded retries, and never contacts a model. The fixture cannot be selected via a browser-supplied executable or path. The development environment reported codex-cli 0.172.0-alpha.2. Version, help and sign-in type were checked. No live model request was made, so account compatibility, model behavior and cost are unverified.
+Run **python check_cli.py** after installing the browser dependencies below. It injects a synthetic executable into a disposable app. The browser says **Test CLI · no inference**. This runs real child processes, checks fresh consent, two-role execution, export, cancellation and bounded retries, and never contacts a model. The fixture cannot be selected via a browser-supplied executable or path. The original fixture test environment reported codex-cli 0.172.0-alpha.2. Version, help and sign-in type were checked. That fixture exercise made no live model request. A separate local acceptance run on Codex CLI 0.174.0 and GPT-6.3 Astra later verified one real editorial specialist result, restart persistence and the approval gate; see [live acceptance evidence](docs/live-codex-acceptance-2026-12-27.md). The fixture results and live acceptance are distinct, and neither establishes production readiness or per-run cost.
 
 ## Optional local specialist adapter
 
